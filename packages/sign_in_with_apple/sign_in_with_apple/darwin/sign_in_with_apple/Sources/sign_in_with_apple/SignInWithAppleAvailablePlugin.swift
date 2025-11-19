@@ -106,7 +106,8 @@ public class SignInWithAppleAvailablePlugin: NSObject, FlutterPlugin {
 @available(iOS 13.0, macOS 10.15, *)
 class SignInWithAppleAuthorizationController: NSObject, ASAuthorizationControllerDelegate {
     var callback: FlutterResult
-    
+    var requestedPasswordProvider: Bool = false
+
     init(_ callback: @escaping FlutterResult) {
         self.callback = callback
     }
@@ -174,6 +175,14 @@ class SignInWithAppleAuthorizationController: NSObject, ASAuthorizationControlle
     }
 
     public func performRequests(requests: [ASAuthorizationRequest]) {
+        // Track if password provider was requested (common cause of error 1000)
+        for request in requests {
+            if request is ASAuthorizationPasswordRequest {
+                requestedPasswordProvider = true
+                break
+            }
+        }
+
         let authorizationController = ASAuthorizationController(
             authorizationRequests: requests
         )
@@ -230,20 +239,49 @@ class SignInWithAppleAuthorizationController: NSObject, ASAuthorizationControlle
         controller _: ASAuthorizationController,
         didCompleteWithError error: Error
     ) {
+        // Cast to NSError to access domain and userInfo
+        let nsError = error as NSError
+        let domain = nsError.domain
+        let errorCode = nsError.code
+        let userInfo = nsError.userInfo
+
+        // Build additional context for diagnostics
+        var context: [String: Any] = [
+            "requestedPasswordProvider": requestedPasswordProvider
+        ]
+
+        // Add localized failure reason if available (key diagnostic info)
+        if let failureReason = userInfo[NSLocalizedFailureReasonErrorKey] as? String {
+            context["localizedFailureReason"] = failureReason
+        }
+
+        // Add debug description if available
+        if let debugDescription = userInfo[NSDebugDescriptionErrorKey] as? String {
+            context["debugDescription"] = debugDescription
+        }
+
         if let error = error as? ASAuthorizationError {
             callback(
                 SignInWithAppleError.authorizationError(
                     error.code,
-                    error.localizedDescription
+                    error.localizedDescription,
+                    domain,
+                    errorCode,
+                    userInfo,
+                    context
                 ).toFlutterError()
             )
         } else {
             print("[SignInWithApplePlugin]: Unknown authorization error \(error)")
-            
+
             callback(
                 SignInWithAppleError.authorizationError(
                     ASAuthorizationError.Code.unknown,
-                    error.localizedDescription
+                    error.localizedDescription,
+                    domain,
+                    errorCode,
+                    userInfo,
+                    context
                 ).toFlutterError()
             )
         }

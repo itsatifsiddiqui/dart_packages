@@ -70,8 +70,9 @@ public enum SignInWithAppleError {
     
     // In case there was an error while trying to perform an authorization request
     //
-    // This contains the actual authorization error code and the localized error message
-    case authorizationError(ASAuthorizationError.Code, String)
+    // This contains the actual authorization error, the localized error message,
+    // the error domain, raw code value, userInfo dictionary, and optional context
+    case authorizationError(ASAuthorizationError.Code, String, String, Int, [String: Any], [String: Any]?)
     
     func toFlutterError() -> FlutterError {
         switch self {
@@ -93,9 +94,9 @@ public enum SignInWithAppleError {
                 message: "Unexpected credentials: \(credential)",
                 details: nil
             )
-        case .authorizationError(let code, let message):
+        case .authorizationError(let code, let message, let domain, let rawCode, let userInfo, let additionalContext):
             var errorCode = "authorization-error/unknown"
-            
+
             switch code {
             case .unknown:
                 errorCode = "authorization-error/unknown"
@@ -126,12 +127,49 @@ public enum SignInWithAppleError {
             @unknown default:
                 print("[SignInWithApplePlugin]: Unknown authorization error code: \(code)");
             }
-            
+
+            // Build detailed error information for better diagnostics
+            var details: [String: Any] = [
+                "domain": domain,
+                "code": rawCode,
+                "userInfo": serializeUserInfo(userInfo)
+            ]
+
+            // Add additional context if available
+            if let context = additionalContext {
+                details["context"] = context
+            }
+
             return FlutterError(
                 code: errorCode,
                 message: message,
-                details: nil
+                details: details
             )
         }
+    }
+
+    // Helper function to serialize userInfo dictionary into a format safe for Flutter
+    private static func serializeUserInfo(_ userInfo: [String: Any]) -> [String: String] {
+        var serialized: [String: String] = [:]
+
+        for (key, value) in userInfo {
+            // Convert various types to string representation
+            if let stringValue = value as? String {
+                serialized[key] = stringValue
+            } else if let numberValue = value as? NSNumber {
+                serialized[key] = numberValue.stringValue
+            } else if let errorValue = value as? Error {
+                serialized[key] = errorValue.localizedDescription
+            } else if let arrayValue = value as? [Any] {
+                serialized[key] = "\(arrayValue)"
+            } else if let dictValue = value as? [String: Any] {
+                serialized[key] = "\(dictValue)"
+            } else {
+                // Fallback to string interpolation for any other type
+                serialized[key] = "\(value)"
+            }
+        }
+
+        return serialized
     }
 }
