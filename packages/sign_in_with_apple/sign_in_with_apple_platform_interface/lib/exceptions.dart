@@ -23,46 +23,55 @@ abstract class SignInWithAppleException implements Exception {
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.unknown,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/canceled':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.canceled,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/invalidResponse':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.invalidResponse,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/notHandled':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.notHandled,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/notInteractive':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.notInteractive,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/failed':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.failed,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/credentialImport':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.credentialImport,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/credentialExport':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.credentialExport,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
       case 'authorization-error/matchedExcludedCredential':
         return SignInWithAppleAuthorizationException(
           code: AuthorizationErrorCode.matchedExcludedCredential,
           message: exception.message ?? 'no message provided',
+          details: exception.details as Map<String, dynamic>?,
         );
 
       case 'credentials-error':
@@ -71,9 +80,7 @@ abstract class SignInWithAppleException implements Exception {
         );
 
       default:
-        return UnknownSignInWithAppleException(
-          platformException: exception,
-        );
+        return UnknownSignInWithAppleException(platformException: exception);
     }
   }
 }
@@ -85,10 +92,10 @@ class UnknownSignInWithAppleException extends PlatformException
   UnknownSignInWithAppleException({
     required PlatformException platformException,
   }) : super(
-          code: platformException.code,
-          message: platformException.message,
-          details: platformException.details,
-        );
+         code: platformException.code,
+         message: platformException.message,
+         details: platformException.details,
+       );
 
   @override
   String toString() =>
@@ -97,9 +104,7 @@ class UnknownSignInWithAppleException extends PlatformException
 
 /// An [SignInWithAppleException] which will be thrown in case Sign in with Apple is not supported.
 class SignInWithAppleNotSupportedException implements SignInWithAppleException {
-  const SignInWithAppleNotSupportedException({
-    required this.message,
-  });
+  const SignInWithAppleNotSupportedException({required this.message});
 
   /// A message specifying more details about why Sign in with Apple is not supported
   final String message;
@@ -148,6 +153,7 @@ class SignInWithAppleAuthorizationException
   const SignInWithAppleAuthorizationException({
     required this.code,
     required this.message,
+    this.details,
   });
 
   /// A more exact code of what actually went wrong
@@ -156,14 +162,30 @@ class SignInWithAppleAuthorizationException
   /// A localized message of the error
   final String message;
 
+  /// Additional diagnostic details from the native platform
+  ///
+  /// This map contains enhanced error information including:
+  /// - `domain`: The error domain (e.g., "com.apple.AuthenticationServices.AuthorizationError")
+  /// - `code`: The raw numeric error code (e.g., 1000 for unknown)
+  /// - `userInfo`: A map of all NSError userInfo keys and values, including:
+  ///   - `NSLocalizedDescription`: The localized error description
+  ///   - `NSLocalizedFailureReason`: The underlying reason for the failure (KEY diagnostic info)
+  ///   - `NSDebugDescription`: Additional debug information if available
+  /// - `context`: Additional context about the request, including:
+  ///   - `requestedPasswordProvider`: Whether ASAuthorizationPasswordProvider was requested
+  ///   - `localizedFailureReason`: Direct access to the failure reason
+  ///   - `debugDescription`: Direct access to debug description
+  ///
+  /// This field is null for older versions of the native plugin that don't provide enhanced details.
+  final Map<String, dynamic>? details;
+
   @override
-  String toString() => 'SignInWithAppleAuthorizationException($code, $message)';
+  String toString() =>
+      'SignInWithAppleAuthorizationException($code, $message${details != null ? ', details: $details' : ''})';
 }
 
 class SignInWithAppleCredentialsException implements SignInWithAppleException {
-  const SignInWithAppleCredentialsException({
-    required this.message,
-  });
+  const SignInWithAppleCredentialsException({required this.message});
 
   /// The localized error message from the native code.
   final String message;
